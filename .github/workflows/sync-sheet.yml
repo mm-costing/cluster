@@ -1,0 +1,88 @@
+name: Sync Google Sheet to CSV
+
+on:
+  schedule:
+    # Araw-araw nang 8:00 AM UTC (4:00 PM PHT) — baguhin kung gusto mo
+    - cron: "0 8 * * *"
+  workflow_dispatch: {} # Puwede mong i-trigger nang mano-mano sa Actions tab
+
+permissions:
+  contents: write
+
+jobs:
+  sync-sheet:
+    runs-on: ubuntu-latest
+    env:
+      SHEET_CSV_URL: ${{ secrets.SHEET_CSV_URL }}
+      OUTPUT_CSV: sheet-data.csv
+      CLUSTER_COLUMN: cluster # Palitan hal. ng "hub group" o "region" kung iba ang header sa sheet
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download and validate Google Sheet CSV
+        run: |
+          python - <<'EOF'
+          import csv
+          import io
+          import os
+          import sys
+          import urllib.request
+
+          url = os.environ.get("SHEET_CSV_URL", "").strip()
+          out_path = os.environ.get("OUTPUT_CSV", "sheet-data.csv")
+          cluster_col = os.environ.get("CLUSTER_COLUMN", "cluster").strip().lower()
+
+          if not url:
+              print("Error: SHEET_CSV_URL secret is missing.", file=sys.stderr)
+              sys.exit(1)
+
+          req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+          with urllib.request.urlopen(req, timeout=30) as resp:
+              raw = resp.read().decode("utf-8-sig")
+
+          # Iwasang ma-overwrite ang CSV kung HTML login page ang bumalik
+          stripped = raw.lstrip().lower()
+          if stripped.startswith("<!doctype html") or stripped.startswith("<html"):
+              print("Error: Received HTML instead of CSV. Check sheet sharing/export URL.", file=sys.stderr)
+              sys.exit(1)
+
+          reader = csv.reader(io.StringIO(raw))
+          rows = list(reader)
+          if not rows:
+              print("Error: Downloaded CSV is empty.", file=sys.stderr)
+              sys.exit(1)
+
+          headers = [h.strip() for h in rows[0]]
+          lower_headers = [h.lower() for h in headers]
+          print("Detected columns:", headers)
+          if cluster_col and cluster_col not in lower_headers:
+              print(f"Warning: CLUSTER_COLUMN '{cluster_col}' not found in headers.", file=sys.stderr)
+
+          with open(out_path, "w", newline="", encoding="utf-8") as f:
+              writer = csv.writer(f)
+              writer.writerow(headers)
+              for r in rows[1:]:
+                  if any(cell.strip() for cell in r):
+                      writer.writerow([cell.strip() for cell in r])
+
+          print(f"Saved {len(rows) - 1} data rows to {out_path}.")
+          EOF
+
+      - name: Commit and push changes if updated
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "${OUTPUT_CSV}"
+          if git diff --staged --quiet; then
+            echo "No changes in ${OUTPUT_CSV}."
+          else
+            git commit -m "chore: sync ${OUTPUT_CSV} from Google Sheet"
+            git push
+          fi
