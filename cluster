@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IH-Hubs Weekly Progress 2026 Pipeline</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --primary: #2563eb;
+      --border: #e5e7eb;
+      --ok: #16a34a;
+      --warn: #d97706;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 1.25rem;
+    }
+
+    header p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 0.875rem;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    button,
+    label.file-btn {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button.secondary,
+    label.file-btn.secondary {
+      background: #fff;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    input[type="file"] {
+      display: none;
+    }
+
+    main {
+      max-width: 1280px;
+      margin: 24px auto;
+      padding: 0 20px 40px;
+    }
+
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+
+    .kpi-label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .kpi-value {
+      font-size: 1.6rem;
+      font-weight: 700;
+      margin-top: 6px;
+    }
+
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 20px;
+      align-items: center;
+    }
+
+    select,
+    input[type="search"] {
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+      color: var(--text);
+      font-size: 0.875rem;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 20px;
+      margin-bottom: 20px;
+    }
+
+    #map {
+      height: 360px;
+      border-radius: 8px;
+      background: #e5e7eb;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.875rem;
+    }
+
+    th,
+    td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      background: #f9fafb;
+      font-weight: 600;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+
+    .badge-ok {
+      background: #dcfce7;
+      color: var(--ok);
+    }
+
+    .badge-warn {
+      background: #fef3c7;
+      color: var(--warn);
+    }
+
+    .status-note {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>IH-Hubs Weekly Progress 2026 Pipeline</h1>
+      <p id="subtitle">Dashboard preview for repo CSV data</p>
+    </div>
+    <div class="actions">
+      <button id="loadRepoBtn" type="button">Load Repo CSVs</button>
+      <label class="file-btn secondary">
+        Upload sheet-data.csv
+        <input id="sheetInput" type="file" accept=".csv" />
+      </label>
+      <label class="file-btn secondary">
+        Upload coords.csv
+        <input id="coordsInput" type="file" accept=".csv" />
+      </label>
+    </div>
+  </header>
+
+  <main>
+    <section class="kpis">
+      <div class="card">
+        <div class="kpi-label">Total Hubs</div>
+        <div class="kpi-value" id="kpiHubs">0</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Avg Progress</div>
+        <div class="kpi-value" id="kpiAvg">0%</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">On Track (>=75%)</div>
+        <div class="kpi-value" id="kpiOnTrack">0</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label" id="kpiGroupLabel">Active Groups</div>
+        <div class="kpi-value" id="kpiGroups">0</div>
+      </div>
+    </section>
+
+    <section class="filters">
+      <select id="groupFilter">
+        <option value="ALL">All Groups</option>
+      </select>
+      <select id="weekFilter">
+        <option value="ALL">All Weeks</option>
+      </select>
+      <input id="searchInput" type="search" placeholder="Search hub or status..." />
+      <span class="status-note" id="dataStatus">Using starter sample data. Click "Load Repo CSVs" to load sheet-data.csv and coords.csv from GitHub.</span>
+    </section>
+
+    <section class="grid-2">
+      <div class="card">
+        <h2 style="margin-top:0;font-size:1rem;">Weekly Progress</h2>
+        <canvas id="progressChart" height="220"></canvas>
+      </div>
+      <div class="card">
+        <h2 style="margin-top:0;font-size:1rem;">Hub Locations Map</h2>
+        <div id="map"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 style="margin-top:0;font-size:1rem;">Pipeline Records</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Hub</th>
+              <th id="thGroup">Group</th>
+              <th>Week</th>
+              <th>Progress</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // Palitan ito kung gusto mo ng ibang tawag sa dating "cluster" (hal. "Region", "Zone", o "Cluster")
+    const CLUSTER_LABEL = "Hub Group";
+
+    // Palitan ang filenames kung iba ang pangalan ng CSV files sa GitHub repo mo
+    const SHEET_CSV_PATH = "sheet-data.csv";
+    const COORDS_CSV_PATH = "coords.csv";
+
+    const SAMPLE_ROWS = [
+      { hub: "Laguna Hub", group: "Luzon South", week: "W1", progress: 80, status: "On Track" },
+      { hub: "Laguna Hub", group: "Luzon South", week: "W2", progress: 90, status: "On Track" },
+      { hub: "Cebu Hub", group: "Visayas", week: "W1", progress: 60, status: "In Progress" },
+      { hub: "Cebu Hub", group: "Visayas", week: "W2", progress: 78, status: "On Track" },
+      { hub: "Davao Hub", group: "Mindanao", week: "W1", progress: 50, status: "Needs Follow-up" },
+      { hub: "Davao Hub", group: "Mindanao", week: "W2", progress: 68, status: "In Progress" }
+    ];
+
+    const SAMPLE_COORDS = {
+      "Laguna Hub": { lat: 14.2788, lng: 121.1235 },
+      "Cebu Hub": { lat: 10.3157, lng: 123.8854 },
+      "Davao Hub": { lat: 7.1907, lng: 125.4553 }
+    };
+
+    let rows = [...SAMPLE_ROWS];
+    let coordsMap = { ...SAMPLE_COORDS };
+    let chartInstance = null;
+    let mapInstance = null;
+    let markersLayer = null;
+
+    function applyClusterLabels() {
+      document.getElementById("kpiGroupLabel").textContent = `Active ${CLUSTER_LABEL}s`;
+      document.getElementById("thGroup").textContent = CLUSTER_LABEL;
+      const groupFilter = document.getElementById("groupFilter");
+      const currentVal = groupFilter.value;
+      const groups = [...new Set(rows.map((r) => r.group).filter(Boolean))];
+      groupFilter.innerHTML = `<option value="ALL">All ${CLUSTER_LABEL}s</option>` +
+        groups.map((g) => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join("");
+      if ([...groupFilter.options].some((o) => o.value === currentVal)) {
+        groupFilter.value = currentVal;
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function parseCsv(text) {
+      const lines = text.trim().split(/\r?\n/).filter(Boolean);
+      if (lines.length < 2) return [];
+      const headers = splitCsvLine(lines[0]).map((h) => h.trim().toLowerCase());
+      return lines.slice(1).map((line) => {
+        const vals = splitCsvLine(line);
+        const obj = {};
+        headers.forEach((h, idx) => {
+          obj[h] = (vals[idx] ?? "").trim();
+        });
+        return obj;
+      });
+    }
+
+    function splitCsvLine(line) {
+      const out = [];
+      let cur = "";
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          inQuotes = !inQuotes;
+        } else if (ch === "," && !inQuotes) {
+          out.push(cur);
+          cur = "";
+        } else {
+          cur += ch;
+        }
+      }
+      out.push(cur);
+      return out;
+    }
+
+    function normalizeSheetRows(raw) {
+      return raw
+        .map((r) => {
+          const hub = r.hub || r.hub_name || r.name || "Unnamed Hub";
+          const group = r.group || r.cluster || r.hub_group || r.region || "Unassigned";
+          const week = r.week || r.period || "W1";
+          const rawProg = String(r.progress ?? r.completion ?? "0").replace("%", "");
+          const progress = Number.isFinite(Number(rawProg)) ? Number(rawProg) : 0;
+          const status = r.status || (progress >= 75 ? "On Track" : "In Progress");
+          return { hub, group, week, progress, status };
+        })
+        .filter((r) => r.hub);
+    }
+
+    function normalizeCoords(raw) {
+      const map = {};
+      raw.forEach((r) => {
+        const hub = r.hub || r.hub_name || r.name;
+        const lat = parseFloat(r.lat ?? r.latitude);
+        const lng = parseFloat(r.lng ?? r.lon ?? r.longitude);
+        if (hub && Number.isFinite(lat) && Number.isFinite(lng)) {
+          map[hub] = { lat, lng };
+        }
+      });
+      return map;
+    }
+
+    function initWeekFilter() {
+      const weekFilter = document.getElementById("weekFilter");
+      const currentVal = weekFilter.value;
+      const weeks = [...new Set(rows.map((r) => r.week).filter(Boolean))];
+      weekFilter.innerHTML = `<option value="ALL">All Weeks</option>` +
+        weeks.map((w) => `<option value="${escapeHtml(w)}">${escapeHtml(w)}</option>`).join("");
+      if ([...weekFilter.options].some((o) => o.value === currentVal)) {
+        weekFilter.value = currentVal;
+      }
+    }
+
+    function getFilteredRows() {
+      const g = document.getElementById("groupFilter").value;
+      const w = document.getElementById("weekFilter").value;
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+
+      return rows.filter((r) => {
+        if (g !== "ALL" && r.group !== g) return false;
+        if (w !== "ALL" && r.week !== w) return false;
+        if (q && !`${r.hub} ${r.group} ${r.status} ${r.week}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+    }
+
+    function renderAll() {
+      applyClusterLabels();
+      initWeekFilter();
+      const filtered = getFilteredRows();
+
+      const uniqueHubs = new Set(filtered.map((r) => r.hub));
+      const uniqueGroups = new Set(filtered.map((r) => r.group));
+      const avg = filtered.length
+        ? Math.round(filtered.reduce((acc, r) => acc + r.progress, 0) / filtered.length)
+        : 0;
+      const onTrack = filtered.filter((r) => r.progress >= 75).length;
+
+      document.getElementById("kpiHubs").textContent = uniqueHubs.size;
+      document.getElementById("kpiAvg").textContent = `${avg}%`;
+      document.getElementById("kpiOnTrack").textContent = onTrack;
+      document.getElementById("kpiGroups").textContent = uniqueGroups.size;
+
+      renderTable(filtered);
+      renderChart(filtered);
+      renderMap(filtered);
+    }
+
+    function renderTable(filtered) {
+      const tbody = document.getElementById("tableBody");
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="5">No matching records.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = filtered
+        .map((r) => {
+          const ok = r.progress >= 75;
+          return `
+            <tr>
+              <td>${escapeHtml(r.hub)}</td>
+              <td>${escapeHtml(r.group)}</td>
+              <td>${escapeHtml(r.week)}</td>
+              <td>${r.progress}%</td>
+              <td><span class="badge ${ok ? "badge-ok" : "badge-warn"}">${escapeHtml(r.status)}</span></td>
+            </tr>
+          `;
+        })
+        .join("");
+    }
+
+    function renderChart(filtered) {
+      const ctx = document.getElementById("progressChart").getContext("2d");
+      const weeks = [...new Set(filtered.map((r) => r.week))];
+      const averages = weeks.map((wk) => {
+        const items = filtered.filter((r) => r.week === wk);
+        return Math.round(items.reduce((a, b) => a + b.progress, 0) / items.length);
+      });
+
+      if (chartInstance) chartInstance.destroy();
+      chartInstance = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels: weeks,
+          datasets: [{
+            label: "Average Progress (%)",
+            data: averages,
+            backgroundColor: "#2563eb",
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          scales: {
+            y: { beginAtZero: true, max: 100 }
+          }
+        }
+      });
+    }
+
+    function renderMap(filtered) {
+      if (!window.L) return;
+      if (!mapInstance) {
+        mapInstance = L.map("map").setView([12.8797, 121.774], 5);
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          attribution: "&copy; OpenStreetMap contributors"
+        }).addTo(mapInstance);
+        markersLayer = L.layerGroup().addTo(mapInstance);
+      }
+
+      markersLayer.clearLayers();
+      const seen = new Set();
+      filtered.forEach((r) => {
+        if (seen.has(r.hub)) return;
+        const c = coordsMap[r.hub];
+        if (!c) return;
+        seen.add(r.hub);
+        L.marker([c.lat, c.lng])
+          .bindPopup(`<strong>${escapeHtml(r.hub)}</strong><br>${escapeHtml(CLUSTER_LABEL)}: ${escapeHtml(r.group)}<br>Progress: ${r.progress}%`)
+          .addTo(markersLayer);
+      });
+    }
+
+    async function loadRepoCsvs() {
+      const statusEl = document.getElementById("dataStatus");
+      try {
+        const [sheetRes, coordsRes] = await Promise.all([
+          fetch(`${SHEET_CSV_PATH}?t=${Date.now()}`),
+          fetch(`${COORDS_CSV_PATH}?t=${Date.now()}`)
+        ]);
+
+        if (!sheetRes.ok) throw new Error(`Cannot fetch ${SHEET_CSV_PATH}`);
+        const sheetText = await sheetRes.text();
+        const parsedSheet = normalizeSheetRows(parseCsv(sheetText));
+        if (parsedSheet.length) rows = parsedSheet;
+
+        if (coordsRes.ok) {
+          const coordsText = await coordsRes.text();
+          const parsedCoords = normalizeCoords(parseCsv(coordsText));
+          if (Object.keys(parsedCoords).length) coordsMap = parsedCoords;
+        }
+
+        statusEl.textContent = `Loaded ${rows.length} rows from ${SHEET_CSV_PATH}.`;
+        renderAll();
+      } catch (err) {
+        statusEl.textContent = `Could not auto-fetch repo CSVs (${err.message}). You can upload files manually or host via GitHub Pages.`;
+      }
+    }
+
+    document.getElementById("loadRepoBtn").addEventListener("click", loadRepoCsvs);
+    document.getElementById("groupFilter").addEventListener("change", renderAll);
+    document.getElementById("weekFilter").addEventListener("change", renderAll);
+    document.getElementById("searchInput").addEventListener("input", renderAll);
+
+    document.getElementById("sheetInput").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const parsed = normalizeSheetRows(parseCsv(reader.result));
+        if (parsed.length) {
+          rows = parsed;
+          document.getElementById("dataStatus").textContent = `Uploaded ${file.name} (${rows.length} rows).`;
+          renderAll();
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    document.getElementById("coordsInput").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const parsed = normalizeCoords(parseCsv(reader.result));
+        if (Object.keys(parsed).length) {
+          coordsMap = parsed;
+          document.getElementById("dataStatus").textContent = `Uploaded ${file.name} (${Object.keys(coordsMap).length} hubs).`;
+          renderAll();
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>
